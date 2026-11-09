@@ -1349,8 +1349,11 @@ function renderPartitionRoom(pr, buildingWidth, buildingDepth, wt) {
   s += rc(vWallX, vWallY, partWt, vWallLen, { fill: COL.wallFill, sw: 2, stroke: '#444' });
   s += rc(hWallX, hWallY, hWallLen, partWt, { fill: COL.wallFill, sw: 2, stroke: '#444' });
   
-  // Draw door on selected wall
-  if (doorWall === 'horizontal') {
+  // Draw door on selected wall (hasDoor false = no internal door; the room is reached from outside only)
+  const hasDoor = pr.hasDoor !== false;
+  if (!hasDoor) {
+    // no internal door
+  } else if (doorWall === 'horizontal') {
     const doorOffset = (hWallLen - partWt - doorW) * doorPos;
     const doorX = hWallX + Math.max(30, Math.min(doorOffset, hWallLen - partWt - doorW - 30));
     s += drawDoor(doorX, hWallY, doorW, partWt, 'horizontal', hDoorSwing, pr.doorFlipped);

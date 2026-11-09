@@ -2596,7 +2596,8 @@ createApp({
         buildFeatures.push(`Internal partition wall${doorNote} to create separate ${leftLabel.toLowerCase()} and ${rightLabel.toLowerCase()} spaces`);
       } else if (s.partitionRoom?.enabled) {
         const roomLabel = (s.partitionRoom.label || 'room').toLowerCase();
-        buildFeatures.push(`Internal partition wall to create separate ${roomLabel} space`);
+        const prDoor = s.partitionRoom.hasDoor === false ? ', with no internal door (accessed from outside only)' : ' with interior door';
+        buildFeatures.push(`Internal partition wall${prDoor} to create separate ${roomLabel} space`);
       }
 
       // Bathroom

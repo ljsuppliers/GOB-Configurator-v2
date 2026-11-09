@@ -963,6 +963,11 @@
             <label style="margin-top:6px;">Room Label
               <input type="text" v-model="state.partitionRoom.label" placeholder="e.g. WC, Storage">
             </label>
+            <div class="checkbox-row" style="margin-top:6px;">
+              <input type="checkbox" :checked="state.partitionRoom.hasDoor !== false" @change="state.partitionRoom.hasDoor = $event.target.checked" id="chk-partition-door">
+              <label for="chk-partition-door">Internal door to main room</label>
+            </div>
+            <div v-if="state.partitionRoom.hasDoor !== false">
             <label style="margin-top:6px;">Door on Wall
               <select v-model="state.partitionRoom.doorWall">
                 <option value="horizontal">Horizontal wall</option>
@@ -981,6 +986,7 @@
             <div class="checkbox-row" style="margin-top:6px;">
               <input type="checkbox" v-model="state.partitionRoom.doorFlipped" id="chk-partition-flip">
               <label for="chk-partition-flip">Flip hinge side</label>
+            </div>
             </div>
             <div class="dim-row" style="margin-top:6px;">
               <div>
