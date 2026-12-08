@@ -2,7 +2,7 @@
 // Reactive state, live pricing, drawing preview, email drafting
 
 import { initPricing, calculatePrice, formatPrice, paidDirectlyItems, partitionSummary, isLargeBuilding, roomSchedule, ROOM_KINDS, roofInfo } from './pricing.js?v=17';
-import { generateDrawing, generateSitePlan, isFurniture } from './drawing-engine.js?v=71';
+import { generateDrawing, generateSitePlan, isFurniture } from './drawing-engine.js?v=72';
 import { generateQuotePDF, generateCombinedPDF } from './quote/generator.js?v=8';
 import { exportDrawingPDF, cleanSvgForOutput } from './drawing-pdf/export.js?v=3';
 import { initComponentDrag } from './ui/component-drag.js?v=2';
@@ -2554,6 +2554,7 @@ createApp({
         if (cat === 'sliding' || cat === 'bifold' || cat === 'single') {
           let desc = 'sliding door';
           if (comp.type.includes('bifold')) desc = 'bi-fold door';
+          else if (comp.type.includes('french')) desc = 'French doors';
           else if (comp.type.includes('single-cladded')) desc = 'secret cladded door';
           else if (comp.type.includes('single')) desc = 'single opening door';
           compDoors.push(`${widthM}m wide ${desc}`);

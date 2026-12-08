@@ -542,6 +542,7 @@ function renderComp(type, x, y, w, h, compId, claddingType, handleSide) {
   else if (type.includes('bifold-35')||type.includes('bifold-36')) inner = bifoldDoor(x,y,w,h,4);
   else if (type.includes('bifold-45')) inner = bifoldDoor(x,y,w,h,5);
   else if (type.includes('bifold')) inner = bifoldDoor(x,y,w,h,3);
+  else if (type.includes('french')) inner = singleDoor(x, y, w / 2, h, 'right') + singleDoor(x + w / 2, y, w / 2, h, 'left'); // pair of French doors, handles at the meeting stiles
   else if (type.includes('cladded')) inner = secretCladdedDoor(x,y,w,h, claddingType, handleSide);
   else if (type.includes('single')) inner = singleDoor(x,y,w,h, handleSide);
   else if (type.includes('slot')) inner = slotWindow(x,y,w,h);
@@ -2045,7 +2046,7 @@ function compose(b) {
   s += tx(lX+D/2, titleY, 'LEFT ELEVATION', 150, titleOpts);
   s += grp(renderSide({ depth:D + podLen, height:H + tall.left, side:'left', tier:b.tier, overhang:oh, components:liftComps(b.leftComponents, tall.left), corner:cL, claddingType:b.leftCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.leftExternalFeatures||[], roofProfile: prof.left, stepAt: podLen ? D : 0 }), { transform:`translate(${lX},${row1Y - tall.left})` });
   s += dimH(lX, lX+D, row1Y+H+deckH+30, `${depthLabel}mm`, 250*TS);
-  if (podLen) s += tag('rect', { x: lX + D, y: row1Y, width: podLen, height: H, fill: '#ffffff', 'fill-opacity': 0.16 }); // set back: lighter
+  if (podLen) s += dimH(lX+D, lX+D+podLen, row1Y+H+deckH+30, `${podLen}mm`, 250*TS);
   if (podLen) s += dimH(lX, lX+D+podLen, row1Y+H+deckH+30, `${D + podLen}mm overall`, 620*TS);
   if (frontProj > 0) s += dimH(lX, lX+D+frontProj, row1Y+H+deckH+30, overallLabel(frontProj), 620*TS);
   // Height dimension on left side of left elevation (eaves), plus the ridge height on a pitched roof
@@ -2341,7 +2342,7 @@ export function generateDrawing(state, componentsData, claddingData, ui) {
   const rf = state.roof || {}; const roofType = rf.type === 'dual' || rf.type === 'mono' ? rf.type : 'flat';
   const roof = { type: roofType, rise: roofType === 'flat' ? 0 : Math.max(100, Math.min(2000, Number(rf.rise) || 500)), ridge: rf.ridge === 'x' ? 'x' : 'y', highSide: ['front', 'rear', 'left', 'right'].includes(rf.highSide) ? rf.highSide : 'rear' };
   const roofSpec = roofType === 'flat' ? '' : roofType === 'dual' ? ` | dual pitch ${roof.rise}mm, ridge ${roof.ridge === 'y' ? 'front-to-back' : 'left-to-right'}` : ` | mono pitch ${roof.rise}mm, high at ${roof.highSide}`;
-  const dims = `${(state.width/1000).toFixed(1)}m x ${(state.depth/1000).toFixed(1)}m x ${(state.height/1000).toFixed(2).replace(/0$/, '')}m${roofType !== 'flat' ? ' eaves' : ''}${state.notch && state.notch.w > 0 ? ' (L-shaped)' : ''}${state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 ? ` + ${(state.frontPod.w/1000).toFixed(1)}m x ${(state.frontPod.len/1000).toFixed(1)}m front extension` : ''}`;
+  const dims = `${(state.width/1000).toFixed(1)}m x ${(state.depth/1000).toFixed(1)}m x ${(state.height/1000).toFixed(2).replace(/0$/, '')}m${roofType !== 'flat' ? ' eaves' : ''}${state.notch && state.notch.w > 0 ? ' (L-shaped)' : ''}${state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 ? ` + ${(state.frontPod.w/1000).toFixed(2).replace(/0$/, '')}m x ${(state.frontPod.len/1000).toFixed(2).replace(/0$/, '')}m front extension` : ''}`;
   const frontCladLabel = frontClad?.label || 'Cedar';
 
   return compose({

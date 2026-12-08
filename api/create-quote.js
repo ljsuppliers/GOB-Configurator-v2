@@ -50,7 +50,8 @@ function formatComponentDesc(comp) {
   let typeDesc = 'window';
   let isSlot = false;
   const t = comp.type || '';
-  if (t.includes('sliding')) typeDesc = 'sliding door';
+  if (t.includes('french')) typeDesc = 'French doors';
+  else if (t.includes('sliding')) typeDesc = 'sliding door';
   else if (t.includes('bifold')) typeDesc = 'bi-fold door';
   else if (t.includes('single') && !t.includes('window')) typeDesc = 'single opening door';
   else if (t.includes('cladded') || t.includes('secret')) typeDesc = 'secret cladded door';
