@@ -877,7 +877,7 @@ function renderSide(cfg) {
     const cy = comp.y !== undefined ? comp.y : (height - comp.h);
     s += renderComp(comp.type, comp.x, cy, comp.w, comp.h, comp.id, claddingType, comp.handleSide);
   }
-  for (const st of [].concat(cfg.stepAt || [])) if (st > 0 && st < depth) s += ln(st, ROOF_ZONE, st, height, 5, '#222') + rc(st, ROOF_ZONE + GUTTER_H, side === 'left' ? -1 : 1, 0, {}); // wall steps back here (L-shaped plan)
+  for (const st of [].concat(cfg.stepAt || [])) if (st > 0 && st < depth) s += ln(st, ROOF_ZONE, st, height, 5, '#222') + rc(st, ROOF_ZONE + GUTTER_H, 1, 0, {}); // wall steps back here (L-shaped plan)
   const trimH = deckH;
 
   if (isSig && (canopyProj > 0 || deckingSideProj > 0)) {
@@ -1483,6 +1483,24 @@ function renderPlan(cfg) {
     // No overhang - just the building
     s += buildingOutline(width, depth, wt, cfg.notch);
   }
+  // FRONT POD (Anderson, Dec 2026): a block added in FRONT of the building at the front right, e.g. a shower
+  // room, giving an L-shaped plan. state.frontPod = { w, len, label, hasDoor, doorPosition }. It shares the
+  // building's front wall; front openings whose centre falls within its width sit on the pod's own front wall.
+  const fp = cfg.frontPod;
+  if (fp) {
+    const px = width - fp.w, py = depth, pl = fp.len;
+    s += rc(px, py - wt, fp.w, pl + wt, { fill: 'url(#wallHatch)', sw: 6, stroke: '#222' });
+    s += rc(px + wt, py, fp.w - wt * 2, pl - wt, { fill: COL.white, sw: 3, stroke: '#333' });
+    if (fp.hasDoor !== false) { // internal door from the main room, in the shared wall, opening into the pod
+      const dw = 760, dx = px + wt + (fp.w - wt * 2 - dw) * (fp.doorPosition === undefined ? 0.15 : fp.doorPosition);
+      s += rc(dx, py - wt, dw, wt, { fill: COL.white });
+      s += ln(dx, py, dx, py + dw, 2.5, '#555');
+      s += tag('path', { d: `M ${dx} ${py + dw} A ${dw} ${dw} 0 0 0 ${dx + dw} ${py}`, fill: 'none', stroke: '#888', 'stroke-width': 2 });
+    }
+    if (fp.label) s += tx(px + fp.w / 2 + (fp.labelOffsetX || 0), py + (pl - wt) / 2 + 60 + (fp.labelOffsetY || 0), fp.label, 180, { color: '#444', bold: true });
+    s += dimV_comp(py, py + pl, width, `${pl}mm`, 260);
+    s += dimH_comp(px, width, py + pl, `${fp.w}mm`, 480);
+  }
   const hitPad = 80; // extra padding for click targets on thin wall elements
   const showCompDims = (components || []).length <= 8; // many windows (offices): the per-opening labels only clutter the plan
   for (const c of (components || [])) {
@@ -1492,7 +1510,8 @@ function renderPlan(cfg) {
     const dimOff = 200; // offset from wall for label
 
     if (c.wall === 'front') {
-      const fy = depth - wt;
+      const onPod = !!(cfg.frontPod && c.x + c.w / 2 >= width - cfg.frontPod.w);
+      const fy = depth - wt + (onPod ? cfg.frontPod.len : 0);
       s += `<g class="plan-component" data-comp-id="${c.id}" data-elevation="front" style="cursor:grab">`;
       s += rc(c.x, fy - hitPad, c.w, wt + hitPad * 2, { fill: 'transparent' });
       s += rc(c.x, fy, c.w, wt, { fill: COL.white });
@@ -1506,7 +1525,7 @@ function renderPlan(cfg) {
       }
       s += '</g>';
       // Dimension label inside building (above front wall inner edge)
-      if (showCompDims) s += dimH_comp(c.x, c.x + c.w, depth - wt, dimLabel, -dimOff);
+      if (showCompDims) s += dimH_comp(c.x, c.x + c.w, fy, dimLabel, onPod ? wt + 130 : -dimOff);
     } else if (c.wall === 'left') {
       s += `<g class="plan-component" data-comp-id="${c.id}" data-elevation="left" style="cursor:grab">`;
       s += rc(-hitPad, c.x, wt + hitPad * 2, c.w, { fill: 'transparent' });
@@ -1947,6 +1966,7 @@ function compose(b) {
   const proj = (isSig && oh > 0 && hasCanopy) ? oh : 0;
   const deckProj = (isSig && hasDecking) ? deckingDepth : 0;
   const frontProj = Math.max(proj, deckProj); // largest front projection for layout
+  const pod = b.frontPod || null, podLen = pod ? pod.len : 0; // block in front at the front right (L-shaped plan)
   const margin=700*TS, dim=(b.roof && b.roof.type !== 'flat' ? 1050 : 600)*TS, labH=350*TS;
   const deckH = oh > 0 ? 100 : 0;
   const cL = b.cornerLeft || 'open';
@@ -1969,7 +1989,7 @@ function compose(b) {
   const liftComps = (list, by) => (by ? (list || []).map((c) => (c.y !== undefined && c.y !== null ? { ...c, y: c.y + by } : c)) : (list || []));
   const row1Y = margin + labH + rise;
   const lX = margin + dim;
-  const sideExtra = frontProj; // space needed for side elevation projections (canopy or decking)
+  const sideExtra = frontProj + podLen; // space needed for side elevation projections (canopy, decking or a front pod)
   const fX = lX + D + sideExtra + gap;
   const rX = fX + W + gap + sideExtra;
   const row1Right = rX + D + sideExtra + dim;
@@ -1986,7 +2006,7 @@ function compose(b) {
   const row2Y = row1Bottom + 250 + labH + boundaryRear + siteT;
   const pX = margin + dim + boundaryLeft + siteL;
   // Add extra plan space for canopy and/or decking projection
-  const planExtra = frontProj > 0 ? frontProj + 300 : 0;
+  const planExtra = (frontProj > 0 ? frontProj + 300 : 0) + (podLen ? podLen + 500 : 0);
 
   // Title block: grows with the plan but is capped so a deep building does not get a giant block (keeps the 1.8:1 template ratio)
   const tiH = Math.min(Math.max(D + planExtra + 600, 2800), 6600);
@@ -2008,8 +2028,9 @@ function compose(b) {
   const titleOpts = { bold:true, color:'#333', spacing: 28 };
   const titleY = row1Y - rise - 160*TS;
   s += tx(lX+D/2, titleY, 'LEFT ELEVATION', 150, titleOpts);
-  s += grp(renderSide({ depth:D, height:H + tall.left, side:'left', tier:b.tier, overhang:oh, components:liftComps(b.leftComponents, tall.left), corner:cL, claddingType:b.leftCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.leftExternalFeatures||[], roofProfile: prof.left }), { transform:`translate(${lX},${row1Y - tall.left})` });
+  s += grp(renderSide({ depth:D + podLen, height:H + tall.left, side:'left', tier:b.tier, overhang:oh, components:liftComps(b.leftComponents, tall.left), corner:cL, claddingType:b.leftCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.leftExternalFeatures||[], roofProfile: prof.left, stepAt: podLen ? D : 0 }), { transform:`translate(${lX},${row1Y - tall.left})` });
   s += dimH(lX, lX+D, row1Y+H+deckH+30, `${depthLabel}mm`, 250*TS);
+  if (podLen) s += dimH(lX, lX+D+podLen, row1Y+H+deckH+30, `${D + podLen}mm overall`, 620*TS);
   if (frontProj > 0) s += dimH(lX, lX+D+frontProj, row1Y+H+deckH+30, overallLabel(frontProj), 620*TS);
   // Height dimension on left side of left elevation (eaves), plus the ridge height on a pitched roof
   s += dimV(row1Y, row1Y+H+deckH, lX, roof ? `${H}mm eaves` : `${H}mm`, -450*TS);
@@ -2017,27 +2038,28 @@ function compose(b) {
 
   // FRONT ELEVATION
   s += tx(fX+W/2, titleY, 'FRONT ELEVATION', 150, titleOpts);
-  s += grp(renderFront({ width:W, height:H + tall.front, overhang:oh, tier:b.tier, claddingType:b.frontCladding, components:liftComps(b.frontComponents, tall.front), cornerLeft:cL, cornerRight:cR, externalFeatures:b.externalFeatures||[], hasCanopy, hasDecking, roofProfile: prof.front }), { transform:`translate(${fX},${row1Y - tall.front})` });
+  s += grp(renderFront({ width:W, height:H + tall.front, overhang:oh, tier:b.tier, claddingType:b.frontCladding, components:liftComps(b.frontComponents, tall.front), cornerLeft:cL, cornerRight:cR, externalFeatures:b.externalFeatures||[], hasCanopy, hasDecking, roofProfile: prof.front, stepAt: pod ? W - pod.w : 0 }), { transform:`translate(${fX},${row1Y - tall.front})` });
   s += dimH(fX, fX+W, row1Y+H+deckH+30, `${W}mm`, 250*TS);
 
   // RIGHT ELEVATION
   // For right side, canopy extends LEFT (negative x), so dimension starts earlier
   s += tx(rX+D/2, titleY, 'RIGHT ELEVATION', 150, titleOpts);
-  s += grp(renderSide({ depth:D, height:H + tall.right, side:'right', tier:b.tier, overhang:oh, components:liftComps(b.rightComponents, tall.right), corner:cR, claddingType:b.rightCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.rightExternalFeatures||[], roofProfile: prof.right }), { transform:`translate(${rX},${row1Y - tall.right})` });
-  s += dimH(rX, rX+D, row1Y+H+deckH+30, `${depthLabel}mm`, 250*TS);
+  s += grp(renderSide({ depth:D + podLen, height:H + tall.right, side:'right', tier:b.tier, overhang:oh, components:liftComps(b.rightComponents, tall.right).map((c) => (podLen && c.x !== undefined ? { ...c, x: c.x + podLen } : c)), corner:cR, claddingType:b.rightCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.rightExternalFeatures||[], roofProfile: prof.right }), { transform:`translate(${rX - podLen},${row1Y - tall.right})` });
+  s += dimH(rX - podLen, rX+D, row1Y+H+deckH+30, podLen ? `${D + podLen}mm overall` : `${depthLabel}mm`, 250*TS);
   if (frontProj > 0) s += dimH(rX-frontProj, rX+D, row1Y+H+deckH+30, overallLabel(frontProj), 620*TS);
 
   // PLAN VIEW
   const planLabelY = row2Y - boundaryRear - siteT - 160;
   s += tx(pX+W/2, planLabelY, 'PLAN VIEW', 150, titleOpts);
-  s += grp(renderPlan({ width:W, depth:D, wallThickness:150, overhang:oh, tier:b.tier, components:b.planComponents||[], rooms:b.rooms, cornerLeft:cL, cornerRight:cR, straightPartition:b.straightPartition, partitionRoom:b.partitionRoom, partitions:b.partitions, roomLabels:b.roomLabels, siteObjects:b.siteObjects, siteImage:b.siteImage, ui:b.ui, boundaries:b.boundaries, roof, hasCanopy, hasDecking, deckingDepth, acUnits:b.acUnits||[], intDimWidthOffset:b.intDimWidthOffset, intDimDepthOffset:b.intDimDepthOffset }), { transform:`translate(${pX},${row2Y})`, id: 'plan-group' });
+  s += grp(renderPlan({ width:W, depth:D, wallThickness:150, overhang:oh, tier:b.tier, components:b.planComponents||[], rooms:b.rooms, cornerLeft:cL, cornerRight:cR, straightPartition:b.straightPartition, partitionRoom:b.partitionRoom, partitions:b.partitions, roomLabels:b.roomLabels, siteObjects:b.siteObjects, siteImage:b.siteImage, ui:b.ui, boundaries:b.boundaries, roof, frontPod: pod, hasCanopy, hasDecking, deckingDepth, acUnits:b.acUnits||[], intDimWidthOffset:b.intDimWidthOffset, intDimDepthOffset:b.intDimDepthOffset }), { transform:`translate(${pX},${row2Y})`, id: 'plan-group' });
   // Add canopy/decking space to dimension line
-  const planDimY = frontProj > 0 ? row2Y+D+frontProj+80 : row2Y+D+80;
+  const planDimY = (frontProj > 0 ? row2Y+D+frontProj+80 : row2Y+D+80) + (podLen ? podLen + 420 : 0);
   // Width dimension - offset 450 to match depth dimension distance, label below line
   s += dimH(pX, pX+W, planDimY, `${W}mm`, 450*TS, false);
   // Depth: building only on the inner line, overall incl. canopy/decking on the outer line
   s += dimV(row2Y, row2Y+D, pX, `${depthLabel}mm`, -450*TS);
   if (frontProj > 0) s += dimV(row2Y, row2Y+D+frontProj, pX, overallLabel(frontProj), -900*TS);
+  if (podLen) s += dimV(row2Y, row2Y+D+podLen, pX, `${D + podLen}mm overall`, -900*TS);
 
   // Canopy/decking text below the plan view (only for Signature with overhang)
   if (isSig && (hasCanopy || hasDecking)) {
@@ -2303,7 +2325,7 @@ export function generateDrawing(state, componentsData, claddingData, ui) {
   const rf = state.roof || {}; const roofType = rf.type === 'dual' || rf.type === 'mono' ? rf.type : 'flat';
   const roof = { type: roofType, rise: roofType === 'flat' ? 0 : Math.max(100, Math.min(2000, Number(rf.rise) || 500)), ridge: rf.ridge === 'x' ? 'x' : 'y', highSide: ['front', 'rear', 'left', 'right'].includes(rf.highSide) ? rf.highSide : 'rear' };
   const roofSpec = roofType === 'flat' ? '' : roofType === 'dual' ? ` | dual pitch ${roof.rise}mm, ridge ${roof.ridge === 'y' ? 'front-to-back' : 'left-to-right'}` : ` | mono pitch ${roof.rise}mm, high at ${roof.highSide}`;
-  const dims = `${(state.width/1000).toFixed(1)}m x ${(state.depth/1000).toFixed(1)}m x ${(state.height/1000).toFixed(2).replace(/0$/, '')}m${roofType !== 'flat' ? ' eaves' : ''}${state.notch && state.notch.w > 0 ? ' (L-shaped)' : ''}`;
+  const dims = `${(state.width/1000).toFixed(1)}m x ${(state.depth/1000).toFixed(1)}m x ${(state.height/1000).toFixed(2).replace(/0$/, '')}m${roofType !== 'flat' ? ' eaves' : ''}${state.notch && state.notch.w > 0 ? ' (L-shaped)' : ''}${state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 ? ` + ${(state.frontPod.w/1000).toFixed(1)}m x ${(state.frontPod.len/1000).toFixed(1)}m front extension` : ''}`;
   const frontCladLabel = frontClad?.label || 'Cedar';
 
   return compose({
@@ -2318,6 +2340,7 @@ export function generateDrawing(state, componentsData, claddingData, ui) {
     rearCladding,
     rearComponents,
     sheetLayout: state.sheetLayout || 'auto',
+    frontPod: (state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 && state.frontPod.w < state.width) ? { w: Number(state.frontPod.w), len: Number(state.frontPod.len), label: state.frontPod.label || '', hasDoor: state.frontPod.hasDoor !== false, doorPosition: state.frontPod.doorPosition, labelOffsetX: Number(state.frontPod.labelOffsetX) || 0, labelOffsetY: Number(state.frontPod.labelOffsetY) || 0 } : null,
     notch: (state.notch && state.notch.w > 0 && state.notch.len > 0 && state.notch.w < state.width && state.notch.len < state.depth) ? { w: Number(state.notch.w), len: Number(state.notch.len), pod: (state.notch.pod && state.notch.pod.w > 0 && state.notch.pod.len > 0 && state.notch.pod.w < state.notch.w && state.notch.pod.len < state.notch.len) ? { w: Number(state.notch.pod.w), len: Number(state.notch.pod.len) } : null } : null,
     cornerLeft: state.cornerLeft || 'open',
     cornerRight: state.cornerRight || 'open',
