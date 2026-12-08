@@ -1170,7 +1170,7 @@ function renderSiteImage(img) {
   if (!img || !img.dataUrl || !(img.w > 0)) return '';
   return tag('g', { class: 'site-image' }, tag('image', { href: img.dataUrl, x: img.x, y: img.y, width: img.w, height: img.h, opacity: img.opacity ?? 0.6, preserveAspectRatio: 'none' }));
 }
-const FURNITURE_KINDS = ['desk', 'chair', 'sofa', 'table', 'kitchen', 'wc', 'basin', 'reception-desk'];
+const FURNITURE_KINDS = ['desk', 'chair', 'sofa', 'table', 'kitchen', 'wc', 'basin', 'shower', 'reception-desk'];
 export const isFurniture = (o) => !!o && FURNITURE_KINDS.includes(o.kind);
 function renderFurniture(objs, ui) {
   let s = '';
@@ -1215,6 +1215,15 @@ function renderFurniture(objs, ui) {
     } else if (o.kind === 'basin') {
       g += tag('rect', { x: o.x, y: o.y, width: w, height: h, rx: 80, fill: FILL, stroke, 'stroke-width': sw });
       g += tag('ellipse', { cx, cy: cy + 20, rx: w * 0.32, ry: h * 0.3, fill: 'none', stroke, 'stroke-width': 3 });
+    } else if (o.kind === 'shower') { // shower tray with a waste and glass screens on the open sides (o.screen: any of left/right/top/bottom)
+      g += rc(o.x, o.y, w, h, { fill: '#f4f7f9', sw, stroke });
+      g += ln(o.x, o.y, o.x + w, o.y + h, 1.5, '#b8c0c8') + ln(o.x + w, o.y, o.x, o.y + h, 1.5, '#b8c0c8');
+      g += tag('circle', { cx, cy, r: 55, fill: FILL, stroke, 'stroke-width': 3 });
+      const scr = o.screen || [];
+      if (scr.includes('left')) g += ln(o.x, o.y, o.x, o.y + h, 14, '#7fb3c8');
+      if (scr.includes('right')) g += ln(o.x + w, o.y, o.x + w, o.y + h, 14, '#7fb3c8');
+      if (scr.includes('top')) g += ln(o.x, o.y, o.x + w, o.y, 14, '#7fb3c8');
+      if (scr.includes('bottom')) g += ln(o.x, o.y + h, o.x + w, o.y + h, 14, '#7fb3c8');
     } else if (o.kind === 'reception-desk') { // counter with a chair behind
       g += rc(o.x, o.y, w, h, { fill: '#f3f0ea', sw, stroke });
       g += ln(o.x, o.y + 120, o.x + w, o.y + 120, 2, stroke);
@@ -1494,10 +1503,16 @@ function renderPlan(cfg) {
     if (fp.hasDoor !== false) { // internal door from the main room, in the shared wall, opening into the pod
       const dw = 760, dx = px + wt + (fp.w - wt * 2 - dw) * (fp.doorPosition === undefined ? 0.15 : fp.doorPosition);
       s += rc(dx, py - wt, dw, wt, { fill: COL.white });
-      s += ln(dx, py, dx, py + dw, 2.5, '#555');
-      s += tag('path', { d: `M ${dx} ${py + dw} A ${dw} ${dw} 0 0 0 ${dx + dw} ${py}`, fill: 'none', stroke: '#888', 'stroke-width': 2 });
+      if (fp.door === 'pocket') { // sliding pocket door: the leaf slides into the shared wall
+        const dir = dx + dw * 2 <= width - wt ? 1 : -1, pk = dir > 0 ? dx + dw : dx - dw;
+        s += tag('rect', { x: pk, y: py - wt + 40, width: dw, height: wt - 80, fill: COL.white, stroke: '#666', 'stroke-width': 2, 'stroke-dasharray': '30,20' }); // pocket in the wall
+        s += ln(dx + (dir > 0 ? dw * 0.45 : -dw * 0.45), py - wt / 2, dx + dw + (dir > 0 ? dw * 0.45 : -dw * 0.45), py - wt / 2, 9, '#444'); // leaf, shown half open
+      } else {
+        s += ln(dx, py, dx, py + dw, 2.5, '#555');
+        s += tag('path', { d: `M ${dx} ${py + dw} A ${dw} ${dw} 0 0 0 ${dx + dw} ${py}`, fill: 'none', stroke: '#888', 'stroke-width': 2 });
+      }
     }
-    if (fp.label) s += tx(px + fp.w / 2 + (fp.labelOffsetX || 0), py + (pl - wt) / 2 + 60 + (fp.labelOffsetY || 0), fp.label, 180, { color: '#444', bold: true });
+    if (fp.label) s += tx(px + fp.w / 2 + (fp.labelOffsetX || 0), py + (pl - wt) / 2 + 60 + (fp.labelOffsetY || 0), fp.label, fp.labelSize || 180, { color: '#444', bold: true });
     s += dimV_comp(py, py + pl, width, `${pl}mm`, 260);
     s += dimH_comp(px, width, py + pl, `${fp.w}mm`, 480);
   }
@@ -2030,6 +2045,7 @@ function compose(b) {
   s += tx(lX+D/2, titleY, 'LEFT ELEVATION', 150, titleOpts);
   s += grp(renderSide({ depth:D + podLen, height:H + tall.left, side:'left', tier:b.tier, overhang:oh, components:liftComps(b.leftComponents, tall.left), corner:cL, claddingType:b.leftCladding, hasCanopy, hasDecking, deckingDepth, externalFeatures:b.leftExternalFeatures||[], roofProfile: prof.left, stepAt: podLen ? D : 0 }), { transform:`translate(${lX},${row1Y - tall.left})` });
   s += dimH(lX, lX+D, row1Y+H+deckH+30, `${depthLabel}mm`, 250*TS);
+  if (podLen) s += tag('rect', { x: lX + D, y: row1Y, width: podLen, height: H, fill: '#ffffff', 'fill-opacity': 0.16 }); // set back: lighter
   if (podLen) s += dimH(lX, lX+D+podLen, row1Y+H+deckH+30, `${D + podLen}mm overall`, 620*TS);
   if (frontProj > 0) s += dimH(lX, lX+D+frontProj, row1Y+H+deckH+30, overallLabel(frontProj), 620*TS);
   // Height dimension on left side of left elevation (eaves), plus the ridge height on a pitched roof
@@ -2340,7 +2356,7 @@ export function generateDrawing(state, componentsData, claddingData, ui) {
     rearCladding,
     rearComponents,
     sheetLayout: state.sheetLayout || 'auto',
-    frontPod: (state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 && state.frontPod.w < state.width) ? { w: Number(state.frontPod.w), len: Number(state.frontPod.len), label: state.frontPod.label || '', hasDoor: state.frontPod.hasDoor !== false, doorPosition: state.frontPod.doorPosition, labelOffsetX: Number(state.frontPod.labelOffsetX) || 0, labelOffsetY: Number(state.frontPod.labelOffsetY) || 0 } : null,
+    frontPod: (state.frontPod && state.frontPod.w > 0 && state.frontPod.len > 0 && state.frontPod.w < state.width) ? { w: Number(state.frontPod.w), len: Number(state.frontPod.len), label: state.frontPod.label || '', hasDoor: state.frontPod.hasDoor !== false, door: state.frontPod.door || 'hinged', doorPosition: state.frontPod.doorPosition, labelOffsetX: Number(state.frontPod.labelOffsetX) || 0, labelOffsetY: Number(state.frontPod.labelOffsetY) || 0, labelSize: Number(state.frontPod.labelSize) || 0 } : null,
     notch: (state.notch && state.notch.w > 0 && state.notch.len > 0 && state.notch.w < state.width && state.notch.len < state.depth) ? { w: Number(state.notch.w), len: Number(state.notch.len), pod: (state.notch.pod && state.notch.pod.w > 0 && state.notch.pod.len > 0 && state.notch.pod.w < state.notch.w && state.notch.pod.len < state.notch.len) ? { w: Number(state.notch.pod.w), len: Number(state.notch.pod.len) } : null } : null,
     cornerLeft: state.cornerLeft || 'open',
     cornerRight: state.cornerRight || 'open',
